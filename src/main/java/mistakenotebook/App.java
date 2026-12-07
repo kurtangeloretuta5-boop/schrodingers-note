@@ -6,10 +6,12 @@ import java.net.http.HttpTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 
 import javafx.animation.Animation;
+import javafx.animation.AnimationTimer;
 import javafx.animation.FadeTransition;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
@@ -79,6 +81,7 @@ public class App extends Application {
     private static final int MAX_CHAT_HISTORY_MESSAGES = 6;
 
     private record ChatBubble(VBox container, Label body) {}
+    private record ChatLoading(HBox indicator, Timeline animation) {}
 
     // data structures (swap these for your own classes)
     private final MistakeList list = new MistakeList();
@@ -1311,41 +1314,82 @@ public class App extends Application {
         chatSendButton.setDisable(true);
         chatBusy = true;
 
-        ChatBubble responseBubble = appendChatBubble("Schrödinger", "Thinking...", false, false);
+        ChatBubble responseBubble = appendChatBubble("Schrödinger", "", false, false);
+        ChatLoading loading = createChatLoadingIndicator();
+        responseBubble.container().getChildren().set(1, loading.indicator());
+        loading.animation().play();
+        ConcurrentLinkedQueue<String> pendingTokens = new ConcurrentLinkedQueue<>();
         StringBuilder streamedReply = new StringBuilder();
+        AnimationTimer replyRenderer = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                if (!appendPendingChatTokens(pendingTokens, streamedReply)) return;
+                if (streamedReply.length() > 0) {
+                    loading.animation().stop();
+                    showChatBubbleBody(responseBubble);
+                    responseBubble.body().setText(streamedReply.toString());
+                    chatScroll.setVvalue(1.0);
+                }
+            }
+        };
+        replyRenderer.start();
         List<OllamaClient.Message> conversation = new ArrayList<>(chatHistory);
         conversation.add(new OllamaClient.Message("user", question));
-        ollamaClient.chat(model, buildAiContext(), conversation, token -> Platform.runLater(() -> {
-            if (streamedReply.length() == 0) responseBubble.body().setText("");
-            streamedReply.append(token);
-            responseBubble.body().setText(streamedReply.toString());
-            chatScroll.setVvalue(1.0);
-        })).whenComplete((reply, error) ->
-            Platform.runLater(() -> {
-                chatBusy = false;
-                chatSendButton.setDisable(false);
-                if (error != null) {
-                    String problem = localAiError(error, model);
-                    chatStatus.setText(problem);
-                    if (streamedReply.length() == 0) {
-                        responseBubble.body().setText(problem);
-                        responseBubble.container().getStyleClass().add("chat-bubble-error");
-                    } else {
-                        chatStatus.setText(problem + " A partial answer is shown above.");
+        ollamaClient.chat(model, buildAiContext(), conversation, pendingTokens::add)
+            .whenComplete((reply, error) ->
+                Platform.runLater(() -> {
+                    replyRenderer.stop();
+                    appendPendingChatTokens(pendingTokens, streamedReply);
+                    loading.animation().stop();
+                    chatBusy = false;
+                    chatSendButton.setDisable(false);
+                    if (streamedReply.length() > 0) {
+                        showChatBubbleBody(responseBubble);
+                        responseBubble.body().setText(streamedReply.toString());
                     }
-                    chatCat.say(problem.startsWith("Can't reach")
-                        ? "I can't reach my local model yet."
-                        : "A little hiccup! Check the message below.");
-                    return;
-                }
+                    if (error != null) {
+                        String problem = localAiError(error, model);
+                        chatStatus.setText(problem);
+                        if (streamedReply.length() == 0) {
+                            showChatBubbleBody(responseBubble);
+                            responseBubble.body().setText(problem);
+                            responseBubble.container().getStyleClass().add("chat-bubble-error");
+                        } else {
+                            chatStatus.setText(problem + " A partial answer is shown above.");
+                        }
+                        chatCat.say(problem.startsWith("Can't reach")
+                            ? "I can't reach my local model yet."
+                            : "A little hiccup! Check the message below.");
+                        return;
+                    }
 
-                addChatHistory("user", question);
-                addChatHistory("assistant", reply);
-                responseBubble.body().setText(reply.trim());
-                chatStatus.setText("Answered locally with " + model + ".");
-                chatCat.celebrate();
-                chatCat.say("Here's what I found!");
-            }));
+                    addChatHistory("user", question);
+                    addChatHistory("assistant", reply);
+                    showChatBubbleBody(responseBubble);
+                    responseBubble.body().setText(reply.trim());
+                    chatStatus.setText("Answered locally with " + model + ".");
+                    chatCat.celebrate();
+                    chatCat.say("Here's what I found!");
+                }));
+    }
+
+    private void showChatBubbleBody(ChatBubble bubble) {
+        if (bubble.container().getChildren().get(1) != bubble.body()) {
+            bubble.container().getChildren().set(1, bubble.body());
+        }
+    }
+
+    private static boolean appendPendingChatTokens(
+        ConcurrentLinkedQueue<String> pendingTokens,
+        StringBuilder streamedReply
+    ) {
+        boolean appended = false;
+        String token;
+        while ((token = pendingTokens.poll()) != null) {
+            streamedReply.append(token);
+            appended = true;
+        }
+        return appended;
     }
 
     private ChatBubble appendChatBubble(String speaker, String message, boolean fromUser, boolean isError) {
@@ -1367,6 +1411,50 @@ public class App extends Application {
         chatMessages.getChildren().add(row);
         Platform.runLater(() -> chatScroll.setVvalue(1.0));
         return new ChatBubble(bubble, body);
+    }
+
+    private ChatLoading createChatLoadingIndicator() {
+        Label caption = new Label("thinking");
+        caption.getStyleClass().add("chat-thinking-label");
+        Circle[] dots = {new Circle(2.5), new Circle(2.5), new Circle(2.5)};
+        for (Circle dot : dots) {
+            dot.getStyleClass().add("chat-thinking-dot");
+        }
+
+        HBox indicator = new HBox(5, caption, dots[0], dots[1], dots[2]);
+        indicator.setAlignment(Pos.CENTER_LEFT);
+        indicator.setMinHeight(18);
+
+        Timeline animation = new Timeline(
+            new KeyFrame(Duration.ZERO,
+                new KeyValue(dots[0].opacityProperty(), 0.3),
+                new KeyValue(dots[1].opacityProperty(), 0.3),
+                new KeyValue(dots[2].opacityProperty(), 0.3),
+                new KeyValue(dots[0].translateYProperty(), 0),
+                new KeyValue(dots[1].translateYProperty(), 0),
+                new KeyValue(dots[2].translateYProperty(), 0)),
+            new KeyFrame(Duration.millis(180),
+                new KeyValue(dots[0].opacityProperty(), 0.9, Interpolator.EASE_BOTH),
+                new KeyValue(dots[0].translateYProperty(), -2.5, Interpolator.EASE_BOTH)),
+            new KeyFrame(Duration.millis(360),
+                new KeyValue(dots[0].opacityProperty(), 0.3, Interpolator.EASE_BOTH),
+                new KeyValue(dots[1].opacityProperty(), 0.9, Interpolator.EASE_BOTH),
+                new KeyValue(dots[0].translateYProperty(), 0, Interpolator.EASE_BOTH),
+                new KeyValue(dots[1].translateYProperty(), -2.5, Interpolator.EASE_BOTH)),
+            new KeyFrame(Duration.millis(540),
+                new KeyValue(dots[1].opacityProperty(), 0.3, Interpolator.EASE_BOTH),
+                new KeyValue(dots[2].opacityProperty(), 0.9, Interpolator.EASE_BOTH),
+                new KeyValue(dots[1].translateYProperty(), 0, Interpolator.EASE_BOTH),
+                new KeyValue(dots[2].translateYProperty(), -2.5, Interpolator.EASE_BOTH)),
+            new KeyFrame(Duration.millis(720),
+                new KeyValue(dots[2].opacityProperty(), 0.3, Interpolator.EASE_BOTH),
+                new KeyValue(dots[2].translateYProperty(), 0, Interpolator.EASE_BOTH)),
+            new KeyFrame(Duration.millis(900),
+                new KeyValue(dots[0].opacityProperty(), 0.3),
+                new KeyValue(dots[1].opacityProperty(), 0.3),
+                new KeyValue(dots[2].opacityProperty(), 0.3)));
+        animation.setCycleCount(Animation.INDEFINITE);
+        return new ChatLoading(indicator, animation);
     }
 
     private static String verifiedAppAnswer(String question) {

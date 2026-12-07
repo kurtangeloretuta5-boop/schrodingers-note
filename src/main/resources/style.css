@@ -202,6 +202,14 @@
     -fx-text-fill: #14213D;
     -fx-font-size: 14px;
 }
+.chat-thinking-label {
+    -fx-text-fill: #6A9488;
+    -fx-font-size: 13px;
+    -fx-font-style: italic;
+}
+.chat-thinking-dot {
+    -fx-fill: #69AD9C;
+}
 .chat-bubble-user,
 .chat-bubble-assistant {
     -fx-background-radius: 14;
