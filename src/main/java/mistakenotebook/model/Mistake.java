@@ -33,6 +33,10 @@ public class Mistake {
     public int getMissed()      { return missed; }
     public boolean isFixed()    { return fixed; }
     public void incMissed()     { missed++; }
+    public void setMissed(int missed) {
+        if (missed < 0) throw new IllegalArgumentException("Missed count cannot be negative.");
+        this.missed = missed;
+    }
 
     public void update(String topic, String question, String answer, String photoPath) {
         update(topic, question, answer, whyWrong, photoPath);

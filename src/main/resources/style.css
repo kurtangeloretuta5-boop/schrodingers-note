@@ -427,6 +427,51 @@
     -fx-background-color: linear-gradient(to right, #138F8A, #8BCB72);
     -fx-background-radius: 99;
 }
+.delete-dialog-root {
+    -fx-background-color: transparent;
+    -fx-padding: 14;
+}
+.delete-confirmation-card {
+    -fx-background-color: linear-gradient(to bottom, rgba(255,255,255,0.88), rgba(232,255,244,0.88));
+    -fx-background-radius: 22;
+    -fx-border-color: rgba(76,176,151,0.72);
+    -fx-border-radius: 22;
+    -fx-border-width: 1.5;
+    -fx-padding: 18;
+    -fx-effect: dropshadow(gaussian, rgba(17,27,67,0.24), 22, 0.16, 0, 8);
+}
+.delete-confirmation-title {
+    -fx-text-fill: #087F83;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+.delete-note-panel {
+    -fx-background-color: rgba(255,255,255,0.58);
+    -fx-background-radius: 16;
+    -fx-border-color: #B7EBD7;
+    -fx-border-radius: 16;
+    -fx-padding: 18;
+}
+.delete-note-description {
+    -fx-text-fill: #14213D;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+.delete-note-warning {
+    -fx-text-fill: #53647E;
+    -fx-font-size: 13px;
+}
+.btn-danger {
+    -fx-background-color: linear-gradient(to bottom, #D95E73, #BA4058);
+    -fx-background-radius: 99;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-padding: 10 18 10 18;
+    -fx-cursor: hand;
+}
+.btn-danger:hover {
+    -fx-background-color: #A8324A;
+}
 .recall-sidekick {
     -fx-background-color: linear-gradient(to bottom, #D7F5E9, #BFEBDD);
     -fx-background-radius: 18;
