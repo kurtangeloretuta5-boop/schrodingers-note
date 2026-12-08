@@ -330,11 +330,8 @@ public class App extends Application {
             deleteBtn.setDisable(false);
         });
 
-        Button sampleBtn = button("Load sample data", true);
-        sampleBtn.setOnAction(e -> {
-            loadSamples();
-            sampleBtn.setDisable(true);
-        });
+        Button sampleBtn = button("Load demo notes", true);
+        sampleBtn.setOnAction(e -> loadSamples());
 
         HBox entryActions = new HBox(8, logBtn, undoBtn);
         VBox manageActions = new VBox(6, deleteBtn, sampleBtn);
@@ -653,7 +650,7 @@ public class App extends Application {
         brandLockup.getStyleClass().add("brand-lockup");
         Button guideBtn = button("How to use", true);
         guideBtn.setOnAction(e -> showUserGuide(stage, new Node[] {
-            question, photoBtn, logBtn, findTabHeader(tabs, "Review mode"),
+            question, whyWrong, sampleBtn, photoBtn, logBtn, findTabHeader(tabs, "Review mode"),
             studyCoachStrip, findTabHeader(tabs, "Recall Lab"), findTabHeader(tabs, "Ask Schrödinger"),
             findTabHeader(tabs, "Notebook"), results, sticky
         }));
@@ -851,29 +848,33 @@ public class App extends Application {
 
         String[] titles = {
             "1. Write down the mistake",
-            "2. Add a photo if useful",
-            "3. Save your note",
-            "4. Open Review mode",
-            "5. Get a study suggestion",
-            "6. Try active recall",
-            "7. Ask Schrödinger",
-            "8. Return to Notebook",
-            "9. Find or edit a note",
-            "10. Check topic progress"
+            "2. Reflect (optional)",
+            "3. Try the demo notes",
+            "4. Add a photo if useful",
+            "5. Save your note",
+            "6. Open Review mode",
+            "7. Get a study suggestion",
+            "8. Try active recall",
+            "9. Ask Schrödinger",
+            "10. Return to Notebook",
+            "11. Find or edit a note",
+            "12. Check topic progress"
         };
         String[] instructions = {
-            "Enter the topic, what went wrong, and why. Add the correct solution if you know it.",
-            "Attach a photo as a reference. It appears on the card; the AI can't read it.",
-            "Save your note to add it to your notebook and review queue.",
-            "Select Review mode to practice with flashcards.",
-            "The local coach suggests an open topic to revisit, based on your notes and misses.",
-            "In Recall Lab, write the answer from memory before revealing the correction. Review mode is still there for flashcards.",
-            "Ask about the app, saved text notes, or a study topic. Start Ollama with `ollama run "
+            "Tell me the topic, what went wrong, and why. Add the correct solution if you know it.",
+            "This reflection is optional. Tell me what you tried and why it went off track; it can help you spot patterns later. You can leave it blank.",
+            "Want a quick demo? I can add ready-made notes from different subjects, with example corrections and reflections. They won't add XP, and loading them again won't make duplicates.",
+            "Attach a photo as a reference. I can show it on the review card, but I can't read what's in the photo yet.",
+            "Save your note, and I'll add it to your notebook and review queue.",
+            "Open Review mode, and I'll help you practice with flashcards.",
+            "I'll suggest an open topic to revisit based on your notes and review misses.",
+            "In Recall Lab, try writing the answer from memory before I reveal the correction. You can also practice with me in Review mode.",
+            "Ask me about the app, your saved text notes, or a study topic. I need Ollama running with `ollama run "
                 + OllamaClient.DEFAULT_MODEL
-                + "`. Answers may be wrong, so check them.",
-            "Select Notebook to return to your notes.",
-            "Search, then select a note to edit or delete it. Undo removes the latest note.",
-            "Paws show fixed notes versus total notes. Mark a card fixed when you've learned it."
+                + "`. I can make mistakes, so please check important answers.",
+            "Choose Notebook to return to your notes.",
+            "Search, then choose a note to edit or delete it. If you undo, I'll remove the latest note.",
+            "My paws show how many notes are fixed out of the total. Mark a card fixed when you've learned it."
         };
         int[] currentStep = {0};
 
@@ -1033,29 +1034,53 @@ public class App extends Application {
 
     // ---------- sample data ----------
 
-    /** Placeholder mistakes so you can try Review, search and the weakest-topics note. */
+    /** Adds ready-made study notes for demos without awarding XP or creating duplicates. */
     private void loadSamples() {
         String[][] data = {
-            {"VAM", "How is a row penalty computed?", "Difference between the two smallest costs in that row", "1"},
-            {"VAM", "Which row or column do you allocate to first?", "The one with the largest penalty", "0"},
-            {"Unbalanced TP", "Total supply is bigger than total demand. What do you add?", "A dummy destination with zero costs", "0"},
-            {"Unbalanced TP", "Total demand is bigger than total supply. What do you add?", "A dummy source with zero costs", "0"},
-            {"MODI", "What value do you start with when finding u and v?", "Set one of them to 0", "3"},
-            {"MODI", "Which cells are used to find u and v?", "The occupied (basic) cells", "2"},
-            {"MODI loop", "When is the solution optimal?", "When no empty cell can lower the total cost", "1"},
-            {"Degenerate TP", "How many allocated cells should a non-degenerate solution have?", "m + n - 1", "0"}
+            {"VAM", "How is a row penalty computed?", "Find the difference between the two smallest costs in that row.", "I used the largest cost instead of the two smallest costs.", "1"},
+            {"VAM", "Which row or column do you allocate to first?", "Choose the row or column with the largest penalty.", "I chose the cheapest cell first without comparing the penalties.", "0"},
+            {"VAM", "How is a column penalty computed?", "Find the difference between the two smallest costs in that column.", "I calculated a row penalty even though I was checking a column.", "0"},
+            {"VAM", "What do you do when two lines have the same largest penalty?", "Choose either tied line, then allocate to its least-cost cell.", "I thought a tie meant the problem had no valid next move.", "0"},
+            {"Unbalanced TP", "Total supply is bigger than total demand. What do you add?", "Add a dummy destination with zero transportation costs.", "I tried to allocate the extra supply to a real destination.", "0"},
+            {"Unbalanced TP", "Total demand is bigger than total supply. What do you add?", "Add a dummy source with zero transportation costs.", "I added a dummy destination even though demand was larger.", "0"},
+            {"MODI", "What value do you start with when finding u and v?", "Set one potential, such as u1, to 0.", "I tried to solve all the potentials without fixing a starting value.", "3"},
+            {"MODI", "Which cells are used to find u and v?", "Use the occupied (basic) cells and the equation ui + vj = cij.", "I included unoccupied cells when calculating the potentials.", "2"},
+            {"MODI", "How do you calculate an unoccupied cell's opportunity cost?", "Use Δij = cij - (ui + vj); a negative value can improve a minimization solution.", "I forgot to subtract the row and column potentials from the cell cost.", "1"},
+            {"MODI loop", "How do you mark a closed improvement loop?", "Start with + at the entering cell, then alternate - and + around the loop.", "I placed two minus signs next to each other instead of alternating.", "1"},
+            {"MODI loop", "When is the solution optimal for a minimization problem?", "When every unoccupied cell has a nonnegative opportunity cost.", "I stopped after checking only one unoccupied cell.", "1"},
+            {"Degenerate TP", "How many allocated cells should a non-degenerate solution have?", "m + n - 1 occupied cells.", "I counted rows plus columns but forgot to subtract one.", "0"},
+            {"Physics", "A cyclist travels 150 m in 30 s. What is the average speed?", "Average speed = distance / time = 150 / 30 = 5 m/s.", "I divided the time by the distance instead of distance by time.", "0"},
+            {"Biology", "Which organelle releases most usable energy from food in a cell?", "The mitochondrion.", "I confused the mitochondrion with the ribosome, which makes proteins.", "0"},
+            {"English", "Complete the sentence: 'Yesterday, she ___ to school.'", "Went.", "I used the present-tense verb 'go' instead of the past-tense form 'went'.", "0"},
+            {"Chemistry", "How many total atoms are in one H2O molecule?", "Three atoms: two hydrogen atoms and one oxygen atom.", "I counted the two hydrogen atoms but forgot to count the oxygen atom.", "0"}
         };
+        int added = 0;
         for (String[] d : data) {
-            Mistake m = new Mistake(d[0], d[1], d[2]);
-            for (int i = 0; i < Integer.parseInt(d[3]); i++) m.incMissed();
+            boolean alreadyExists = false;
+            for (Mistake note : list.toArray()) {
+                if (note.getTopic().equalsIgnoreCase(d[0]) && note.getQuestion().equals(d[1])) {
+                    alreadyExists = true;
+                    break;
+                }
+            }
+            if (alreadyExists) continue;
+
+            Mistake m = new Mistake(d[0], d[1], d[2], d[3], null);
+            for (int i = 0; i < Integer.parseInt(d[4]); i++) m.incMissed();
             list.add(m);
             undo.push(m);
             queue.enqueue(m);
+            added++;
+        }
+        if (added == 0) {
+            cat.say("My demo notes are already in your notebook.");
+            return;
         }
         refreshSticky();
         refreshSearch();
+        refreshReviewStats();
         updateCatState();
-        cat.say("Loaded " + data.length + " sample mistakes. Try Review!");
+        cat.say("I added " + added + " demo notes with corrections and reflections. Try Review!");
         SoundManager.pop();
         if (current == null) nextCard();
     }
@@ -1466,29 +1491,29 @@ public class App extends Application {
         if (!aboutProject) return null;
 
         if (query.contains("binary search")) {
-            return "No. The app searches notes with linear search through the topic, question, and mistake reflection text.";
+            return "No, I use linear search through each note's topic, question, and mistake reflection.";
         }
         if (query.contains("hash table") || query.contains("hashmap") || query.contains("hash map")) {
-            return "No. The app stores notes in a singly linked list; it doesn't use a hash table for these features.";
+            return "No, I keep mistake notes in a singly linked list; I don't use a hash table for these features.";
         }
         if (query.contains("tree") || query.contains("trees")) {
-            return "The app's core note and review features don't use a tree. They use a linked list, a FIFO queue, and an array-backed stack.";
+            return "I don't use a tree for my core note and review features. I use a linked list, a FIFO queue, and an array-backed stack.";
         }
         if (query.contains("selection sort")) {
-            return "TopicRanker uses selection sort to rank topics by weighted review count. Each note contributes 1 plus its missed-review count.";
+            return "I use selection sort to rank topics by weighted review count. Each note adds 1 plus its missed-review count.";
         }
         if (query.contains("linear search")) {
-            return "MistakeList.search uses linear search to check each note's topic, question, and mistake reflection.";
+            return "I use linear search to check each note's topic, question, and mistake reflection.";
         }
 
         boolean asksAboutDsa = query.contains("dsa") || query.contains("data structure")
             || query.contains("algorithm") || query.contains("which structure");
         if (!asksAboutDsa) return null;
 
-        return "The app uses a singly linked list to store mistakes, a linked FIFO queue for review cards, "
-            + "and a dynamically resized array-backed stack for undo. It uses linear search to find notes "
+        return "I use a singly linked list to store mistakes, a linked FIFO queue for review cards, "
+            + "and a dynamically resized array-backed stack for undo. I use linear search to find notes "
             + "by topic, question, or mistake reflection, and selection sort to rank topics by weighted review count "
-            + "(each note contributes 1 plus its missed-review count). The core features don't use "
+            + "(each note contributes 1 plus its missed-review count). I don't use "
             + "binary search, hash tables, or trees.";
     }
 
@@ -1502,6 +1527,9 @@ public class App extends Application {
     private String buildAiContext() {
         StringBuilder context = new StringBuilder(
             "You are Schrödinger, a friendly study helper inside Schrodinger's Note. "
+                + "Always speak about yourself in first person using I, me, and my. "
+                + "Never refer to yourself as Schrödinger, the cat, or the assistant in third person "
+                + "(for example, do not say 'Schrödinger thinks' or 'the assistant can help'); say 'I think' or 'I can help'. "
                 + "Answer questions about the app, the student's saved notes, and general school topics. "
                 + "For math, give a concise explanation with the important steps and check the result when possible. "
                 + "Keep answers focused and preferably under 100 words unless steps are needed. "
@@ -1611,9 +1639,11 @@ public class App extends Application {
         tally.getStyleClass().add("topic-tally");
         ProgressBar progress = new ProgressBar((double) fixed / total);
         progress.getStyleClass().add("topic-progress");
-        progress.setPrefWidth(74);
+        progress.setMinWidth(36);
+        progress.setPrefWidth(48);
         Label count = new Label(fixed + "/" + total + " fixed");
         count.getStyleClass().add("topic-count");
+        count.setMinWidth(Region.USE_PREF_SIZE);
         HBox status = new HBox(6, tally, progress, count);
         status.setAlignment(Pos.CENTER_LEFT);
 
