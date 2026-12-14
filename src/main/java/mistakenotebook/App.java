@@ -49,10 +49,12 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.effect.DropShadow;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -154,6 +156,7 @@ public class App extends Application {
     private Timeline guidePulse;
     private Stage guideStage;
     private String selectedPhotoPath;
+    private String displayedPhotoPath;
     private Button soundButton;
     private Button welcomeSoundButton;
 
@@ -405,11 +408,26 @@ public class App extends Application {
         markFixedCheck.setSelected(true);
         markFixedCheck.setDisable(true);
         cardPhoto.setPreserveRatio(true);
-        cardPhoto.setFitWidth(380);
-        cardPhoto.setFitHeight(230);
+        cardPhoto.setFitWidth(560);
+        cardPhoto.setFitHeight(340);
         cardPhoto.setManaged(false);
+        cardPhoto.setCursor(javafx.scene.Cursor.HAND);
+        Tooltip.install(cardPhoto, new Tooltip("Click to view the photo larger"));
+        cardPhoto.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && displayedPhotoPath != null) {
+                showPhotoViewer(displayedPhotoPath);
+            }
+        });
         photoStatus.getStyleClass().add("photo-caption");
         photoStatus.setManaged(false);
+        VBox reviewCardBody = new VBox(12, cardLabel, cardPhoto, photoStatus);
+        reviewCardBody.setFillWidth(true);
+        ScrollPane reviewCardScroll = new ScrollPane(reviewCardBody);
+        reviewCardScroll.setFitToWidth(true);
+        reviewCardScroll.setPrefViewportHeight(390);
+        reviewCardScroll.setMinViewportHeight(250);
+        reviewCardScroll.setMaxHeight(460);
+        reviewCardScroll.getStyleClass().add("review-card-scroll");
 
         Button nextBtn = button("Next card", false);
         Button flipBtn = button("Flip", true);
@@ -424,7 +442,7 @@ public class App extends Application {
         HBox reviewButtons = new HBox(10, nextBtn, flipBtn, gotButton, missButton);
         reviewButtons.setAlignment(Pos.CENTER);
 
-        VBox reviewCard = card("Review", reviewStats, cardLabel, cardPhoto, photoStatus,
+        VBox reviewCard = card("Review", reviewStats, reviewCardScroll,
             markFixedCheck, reviewButtons);
         reviewCard.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(reviewCard, Priority.ALWAYS);
@@ -1309,6 +1327,7 @@ public class App extends Application {
     private void showCardPhoto(String path) {
         cardPhoto.setImage(null);
         cardPhoto.setManaged(false);
+        displayedPhotoPath = null;
         photoStatus.setText("");
         photoStatus.setManaged(false);
         if (path == null || path.isEmpty()) return;
@@ -1327,6 +1346,99 @@ public class App extends Application {
         }
         cardPhoto.setImage(image);
         cardPhoto.setManaged(true);
+        displayedPhotoPath = file.getAbsolutePath();
+    }
+
+    private void showPhotoViewer(String path) {
+        File file = new File(path);
+        if (!file.isFile()) {
+            photoStatus.setText("Attached photo is unavailable.");
+            photoStatus.setManaged(true);
+            return;
+        }
+
+        Image fullSizeImage = new Image(file.toURI().toString());
+        if (fullSizeImage.isError()) {
+            photoStatus.setText("Could not display the attached photo.");
+            photoStatus.setManaged(true);
+            return;
+        }
+
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        double viewerWidth = Math.min(1100, screen.getWidth() * 0.88);
+        double viewerHeight = Math.min(820, screen.getHeight() * 0.86);
+        double viewportWidth = viewerWidth - 84;
+        double viewportHeight = viewerHeight - 210;
+        double fitWidth = viewportWidth - 32;
+        double fitHeight = viewportHeight - 32;
+
+        ImageView fullSizeView = new ImageView(fullSizeImage);
+        fullSizeView.setPreserveRatio(true);
+        fullSizeView.setFitWidth(fitWidth);
+        fullSizeView.setFitHeight(fitHeight);
+        StackPane imageCanvas = new StackPane(fullSizeView);
+        imageCanvas.setAlignment(Pos.CENTER);
+        imageCanvas.setMinSize(viewportWidth, viewportHeight);
+        imageCanvas.setPrefSize(viewportWidth, viewportHeight);
+        imageCanvas.getStyleClass().add("photo-viewer-canvas");
+        ScrollPane imageScroll = new ScrollPane(imageCanvas);
+        imageScroll.setPannable(true);
+        imageScroll.setFitToWidth(false);
+        imageScroll.setFitToHeight(false);
+        imageScroll.setPrefViewportWidth(viewportWidth);
+        imageScroll.setPrefViewportHeight(viewportHeight);
+        imageScroll.getStyleClass().add("photo-viewer-scroll");
+
+        Button zoomButton = button("Actual size", true);
+        boolean[] fitted = {true};
+        zoomButton.setOnAction(event -> {
+            fitted[0] = !fitted[0];
+            if (fitted[0]) {
+                fullSizeView.setFitWidth(fitWidth);
+                fullSizeView.setFitHeight(fitHeight);
+                imageCanvas.setMinSize(viewportWidth, viewportHeight);
+                imageCanvas.setPrefSize(viewportWidth, viewportHeight);
+                zoomButton.setText("Actual size");
+            } else {
+                fullSizeView.setFitWidth(0);
+                fullSizeView.setFitHeight(0);
+                imageCanvas.setMinSize(fullSizeImage.getWidth(), fullSizeImage.getHeight());
+                imageCanvas.setPrefSize(fullSizeImage.getWidth(), fullSizeImage.getHeight());
+                zoomButton.setText("Fit window");
+            }
+            imageScroll.setHvalue(0);
+            imageScroll.setVvalue(0);
+        });
+        Label photoName = new Label(file.getName());
+        photoName.getStyleClass().add("photo-viewer-filename");
+        photoName.setWrapText(true);
+        photoName.setMaxWidth(viewportWidth * 0.65);
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        HBox viewerActions = new HBox(10, photoName, spacer, zoomButton);
+        viewerActions.setAlignment(Pos.CENTER_LEFT);
+        Label viewerTitle = new Label("Attached study photo");
+        viewerTitle.getStyleClass().add("photo-viewer-title");
+        Label viewerSubtitle = new Label("View the full image, or switch to actual size to inspect details.");
+        viewerSubtitle.getStyleClass().add("photo-viewer-subtitle");
+        VBox viewerHeading = new VBox(4, viewerTitle, viewerSubtitle);
+        viewerHeading.setAlignment(Pos.CENTER);
+        VBox viewerContent = new VBox(14, viewerHeading, imageScroll, viewerActions);
+        viewerContent.getStyleClass().add("photo-viewer-root");
+        viewerContent.setAlignment(Pos.CENTER);
+
+        Stage viewer = new Stage(StageStyle.DECORATED);
+        viewer.initOwner((Stage) cardPhoto.getScene().getWindow());
+        viewer.initModality(Modality.WINDOW_MODAL);
+        viewer.setTitle("Attached photo — " + file.getName());
+        Scene viewerScene = new Scene(viewerContent);
+        viewerScene.getStylesheets().add(App.class.getResource("/style.css").toExternalForm());
+        viewer.setScene(viewerScene);
+        viewer.setWidth(viewerWidth);
+        viewer.setHeight(viewerHeight);
+        viewer.setX(screen.getMinX() + (screen.getWidth() - viewerWidth) / 2);
+        viewer.setY(screen.getMinY() + (screen.getHeight() - viewerHeight) / 2);
+        viewer.showAndWait();
     }
 
     // ---------- refresh helpers ----------

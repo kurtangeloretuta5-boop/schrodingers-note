@@ -74,6 +74,46 @@
     -fx-font-size: 18px;
     -fx-effect: dropshadow(gaussian, rgba(17,27,67,0.2), 0, 0, 0, 6);
 }
+.review-card-scroll,
+.review-card-scroll > .viewport,
+.photo-viewer-scroll,
+.photo-viewer-scroll > .viewport {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+}
+.review-card-scroll {
+    -fx-padding: 0;
+}
+.review-card-scroll .viewport {
+    -fx-padding: 2 10 2 2;
+}
+.photo-viewer-scroll {
+    -fx-background-color: rgba(8,127,131,0.12);
+    -fx-background-radius: 18;
+    -fx-border-color: rgba(8,127,131,0.3);
+    -fx-border-radius: 18;
+    -fx-border-width: 1.5;
+}
+.photo-viewer-root {
+    -fx-background-color: linear-gradient(to bottom right, #D9F7EC, #B7ECD9);
+    -fx-padding: 20;
+    -fx-alignment: center;
+}
+.photo-viewer-canvas {
+    -fx-background-color: rgba(255,255,255,0.28);
+    -fx-background-radius: 16;
+    -fx-alignment: center;
+}
+.photo-viewer-title {
+    -fx-text-fill: #087F83;
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+}
+.photo-viewer-subtitle,
+.photo-viewer-filename {
+    -fx-text-fill: #3F6172;
+    -fx-font-size: 13px;
+}
 
 /* sticky note */
 .sticky {

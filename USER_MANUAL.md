@@ -7,7 +7,7 @@
 - On the welcome screen, choose **Continue with saved notes** when saved notes are available. Your saved notes and review progress are restored when the app starts.
 - **Load demo notes** adds temporary examples for trying the app. Unedited demo notes are not saved and will be gone the next time you open the app. If you edit one and choose **Save changes**, that edited note is saved as your own.
 - The **Undo** button removes the latest note added during the current app session.
-- Chat history and the exact card you were viewing are not saved. Attached photos remain at their original file locations, so moving or deleting a photo can make it unavailable.
+- Chat history and the exact card you were viewing are not saved. In Review mode, scroll the answer area to see long solutions; click an attached photo to open a larger viewer, where **Actual size** and **Fit window** let you inspect it. Attached photos remain at their original file locations, so moving or deleting a photo can make it unavailable.
 
 The notebook data is stored locally in `.schrodingers-note/notebook.json` inside your user home folder. It is not uploaded by the app.
 
